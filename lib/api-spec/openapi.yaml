@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -10,6 +9,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: accounts
+    description: TOTP account operations
 paths:
   /healthz:
     get:
@@ -24,6 +25,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /accounts:
+    get:
+      operationId: listAccounts
+      tags: [accounts]
+      summary: List all TOTP accounts
+      responses:
+        "200":
+          description: List of accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+    post:
+      operationId: createAccount
+      tags: [accounts]
+      summary: Add a new TOTP account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      tags: [accounts]
+      summary: Get a single account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      summary: Delete a TOTP account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /accounts/stats:
+    get:
+      operationId: getAccountStats
+      tags: [accounts]
+      summary: Get account statistics summary
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountStats"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +126,58 @@ components:
           type: string
       required:
         - status
-
+    Account:
+      type: object
+      required: [id, name, secret, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        issuer:
+          type: ["string", "null"]
+        secret:
+          type: string
+        digits:
+          type: integer
+        period:
+          type: integer
+        algorithm:
+          type: string
+        createdAt:
+          type: string
+    AccountInput:
+      type: object
+      required: [name, secret]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        issuer:
+          type: string
+        secret:
+          type: string
+          minLength: 1
+        digits:
+          type: integer
+          default: 6
+        period:
+          type: integer
+          default: 30
+        algorithm:
+          type: string
+          default: SHA1
+    AccountStats:
+      type: object
+      required: [total, recentlyAdded]
+      properties:
+        total:
+          type: integer
+        recentlyAdded:
+          type: integer
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
